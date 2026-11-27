@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "android/app/src/main/java/io/github/artcraftandroid/procraft"
 CATALOG = ROOT / "localization/pt-BR.json"
 HELPER = SRC / "ui/PtBr.kt"
-LITERAL = re.compile(r'(?P<prefix>(?<![\w.])Text\(\s*(?:text\s*=\s*)?|\bcontentDescription\s*=\s*)(?P<value>"(?:\\.|[^"\\\n])*")(?=\s*[,)\n])')
+LITERAL = re.compile(r'(?P<prefix>(?<![\w.])(?:androidx\.compose\.material3\.)?Text\(\s*(?:text\s*=\s*)?|\bcontentDescription\s*=\s*)(?P<value>"(?:\\.|[^"\\\n])*")(?=\s*[,)\n])')
 # Restrict dynamic wrapping to reviewed UI-only labels, not arbitrary user names.
 DYNAMIC = {
     "ActionsPanel.kt": [
@@ -25,6 +25,56 @@ DYNAMIC = {
     "AnimationUi.kt": ["label"],
     "GestureControlsUi.kt": ["label", "title"],
 }
+# Additional reviewed display boundaries; values used by callbacks stay in English.
+DYNAMIC["ActionsPanel.kt"] += ["tab.label", "row.private.orEmpty()"]
+DYNAMIC["GestureControlsUi.kt"] += ["p.title", "page.heading", "o.label", "o.detail"]
+DYNAMIC["ColorPanel.kt"] = ["title", "label", "vm.harmonyKind.label", "kind.label", "colourName(rgb)", "colourModelLabel(vm.colourModel)", "colourModelLabel(model)"]
+DYNAMIC["BrushLibrary.kt"] = ["label"]
+DYNAMIC["ToolHeader.kt"] = ["title", "b.label"]
+DYNAMIC["LayersPanel.kt"] = ["title", "label", "tag", "action.label"]
+DYNAMIC["AdjustmentsUi.kt"] += ["vm.pluginFilter?.name ?: a.label", "kind.label", "control.control.label", "info.kind.label()", "kind.label()", "left", "right"]
+DYNAMIC["TransformUi.kt"] += ["text"]
+DYNAMIC["AnimationUi.kt"] += ["action.label"]
+DYNAMIC["FloatingPanels.kt"] = ["tab.title", "title", "label", "pieceTitle(piece)"]
+DYNAMIC["QuickMenuUi.kt"] = ["title", "row.label", "vm.quickSlotLabel(i)"]
+DYNAMIC["AlertUi.kt"] = ["title(kept)", "title", "label"]
+# Only a narrow whitelist of descriptive stock brush/palette names is displayed translated.
+# Names in editors, persisted artwork, and IDs remain as authored; an identically named
+# custom brush may show the translated alias in the list, but its stored name is untouched.
+STOCK_NAMES = {
+    "Brush library", "Brush Library", "Brush libraries", "Pencils", "Pens", "Inks", "Markers",
+    "Pastels", "Oils", "Paints", "Gouache", "Watercolors", "Watercolours", "Charcoal",
+    "Basics", "Lettering", "Drawing", "Sketching", "Inking", "Painting", "Airbrushing",
+    "Calligraphy", "Artistic", "Abstract", "Elements", "Materials", "Industrial",
+    "Organic", "Spraypaints", "Vintage", "Luminance", "Fills", "Graphite",
+    "Soft Pencil", "Technical Pencil", "Lead Holder", "Coloured Pencil", "Colored Pencil",
+    "Sketch Pen", "HB Pencil", "6B Pencil", "Graphite Stick", "Monoline", "Round Brush",
+    "Flat Brush", "Hard Brush", "Soft Brush", "Soft Airbrush", "Hard Airbrush", "Dry Brush",
+    "Wet Brush", "Chalk", "Crayon", "Ink", "Technical Pen", "Ballpoint", "Brush Pen",
+    "Fountain Pen", "Fine Liner", "Fine Line", "Sketch", "Sketching Pencil",
+    "Soft Pastel", "Oil Pastel", "Oil Paint", "Watercolor", "Watercolour", "Acrylic",
+    "Smudge Brush", "Texture Brush", "Hard Round", "Soft Round", "Basic",
+}
+def extra_display_calls(updated, path):
+    if path.name == "BrushLibrary.kt":
+        updated = updated.replace("else vm.libraryName,", "else ptBrStockName(vm.libraryName),")
+        updated = updated.replace("else -> vm.libraryName", "else -> ptBrStockName(vm.libraryName)")
+        updated = re.sub(r'(?<![\w.])(?:androidx\.compose\.material3\.)?Text\(\s*(name|set\.name|b\.name|d\.name|library\.name)(?=\s*,)', lambda m: m.group(0)[:-len(m.group(1))] + "ptBrStockName(" + m.group(1) + ")", updated)
+    if path.name == "ColorPanel.kt":
+        updated = re.sub(r'(?<![\w.])(?:androidx\.compose\.material3\.)?Text\(\s*p\.name(?=\s*,)', lambda m: m.group(0)[:-6] + "ptBrStockName(p.name)", updated)
+        updated = updated.replace('if (history) "History" else palette?.name.orEmpty(),', 'if (history) ptBr("History") else ptBrStockName(palette?.name.orEmpty()),')
+    if path.name == "LayersPanel.kt":
+        updated = updated.replace("Text(name, color = ink, fontSize = 17.sp, maxLines = 1, modifier = Modifier.weight(1f))", "Text(ptBr(name), color = ink, fontSize = 17.sp, maxLines = 1, modifier = Modifier.weight(1f))")
+    if path.name == "AdjustmentsUi.kt":
+        updated = updated.replace('Text(if (editing != null) "Gradient Map" else "Gradient Library",', 'Text(ptBr(if (editing != null) "Gradient Map" else "Gradient Library"),')
+        updated = updated.replace('Text(if (vm.quickShapeEditing) "Editing" else info.kind.label(),', 'Text(ptBr(if (vm.quickShapeEditing) "Editing" else info.kind.label()),')
+    if path.name == "AnimationUi.kt":
+        updated = updated.replace('Text(if (a.pages) "Page options" else "Frame options",', 'Text(ptBr(if (a.pages) "Page options" else "Frame options"),')
+    if path.name == "AlertUi.kt":
+        updated = updated.replace("measurer.measure(title(kept),", "measurer.measure(ptBr(title(kept)),")
+        updated = updated.replace("Text(it, color = AlertInk, fontSize = 16.sp,", "Text(ptBr(it), color = AlertInk, fontSize = 16.sp,")
+    return updated
+
 def kstr(s):
     return json.dumps(s, ensure_ascii=False).replace("$", r"\$")
 
@@ -35,7 +85,9 @@ def build_helper(catalog):
         "// Generated from localization/pt-BR.json. Use only for UI text, not identifiers or user data.\n"
         "private val ptBrVocabulary: Map<String, String> = mapOf(\n" + pairs + "\n)\n\n"
         "/** Exact UI vocabulary lookup. Unknown or unreviewed labels retain the upstream text. */\n"
-        "internal fun ptBr(source: String): String = ptBrVocabulary[source] ?: source\n"
+        "internal fun ptBr(source: String): String = ptBrVocabulary[source] ?: source\n\n"
+        "private val ptBrStockNames = setOf(" + ", ".join(kstr(k) for k in sorted(STOCK_NAMES)) + ")\n"
+        "internal fun ptBrStockName(source: String): String = if (source in ptBrStockNames) ptBr(source) else source\n"
     )
 
 def plugin_strings(catalog):
@@ -75,7 +127,7 @@ def main():
         if path == HELPER:
             continue
         original = path.read_text(encoding="utf-8")
-        if "import androidx.compose.material3.Text\n" not in original:
+        if "import androidx.compose.material3.Text\n" not in original and "androidx.compose.material3.Text(" not in original:
             continue
         def replace(match):
             nonlocal literal_count
@@ -96,12 +148,13 @@ def main():
             return match.group("prefix") + "ptBr(" + raw + ")"
         updated = LITERAL.sub(replace, original)
         for expr in DYNAMIC.get(path.name, []):
-            pattern = re.compile(r'(?<![\w.])Text\(\s*(?:text\s*=\s*)?' + re.escape(expr) + r'(?=\s*[,)\n])')
+            pattern = re.compile(r'(?<![\w.])(?:androidx\.compose\.material3\.)?Text\(\s*(?:text\s*=\s*)?' + re.escape(expr) + r'(?=\s*[,)\n])')
             updated, n = pattern.subn(lambda m: m.group(0)[:-len(expr)] + "ptBr(" + expr + ")", updated)
             dynamic_count += n
         if path.name == "ActionsPanel.kt":
             updated = updated.replace("row.value?.let { Text(it,", "row.value?.let { Text(ptBr(it),")
             updated = updated.replace("text = { Text(text, modifier = Modifier.heightIn", "text = { Text(ptBr(text), modifier = Modifier.heightIn")
+        updated = extra_display_calls(updated, path)
         if updated != original:
             if path.parent != SRC / "ui":
                 pkg = re.search(r"(?m)^package [^\n]+\n", updated)
