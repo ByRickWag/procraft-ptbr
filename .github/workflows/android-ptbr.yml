@@ -45,10 +45,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: ptbr-android-arm64
-      - name: Install SDK, NDK and cargo-ndk
+      - name: Install NDK and cargo-ndk
         run: |
           cargo install cargo-ndk --version 4.1.2 --locked
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37" "ndk;$NDK_VERSION" >/dev/null
+          # Follow the upstream release workflow: install only the pinned NDK.
+          # Gradle resolves the compile SDK using the runner SDK and accepted licenses.
+          ls -la "$ANDROID_HOME/platforms" || true
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" >/dev/null
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
       - name: Configure signing
         env:
