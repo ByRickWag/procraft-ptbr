@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">ProCraft</string>
-    <string name="widget_recent_name">Recent artwork</string>
-    <string name="widget_recent_description">Opens ProCraft at the artwork you worked on last.</string>
+    <string name="app_name">ProCraft BR</string>
+    <string name="widget_recent_name">Ilustração recente</string>
+    <string name="widget_recent_description">Abre o ProCraft na última ilustração em que você trabalhou.</string>
 </resources>
